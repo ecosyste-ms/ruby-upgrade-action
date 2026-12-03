@@ -44,7 +44,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: andrew/ruby-upgrade-action@main
+      - uses: ecosyste-ms/ruby-upgrade-action@main
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
 ```

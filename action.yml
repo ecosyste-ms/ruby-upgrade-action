@@ -127,7 +127,7 @@ runs:
 
         Please review and test before merging.
         
-        Powered by [Ruby Upgrade Action](https://github.com/andrew/ruby-upgrade-action/)"
+        Powered by [Ruby Upgrade Action](https://github.com/ecosyste-ms/ruby-upgrade-action/)"
         
         gh pr create \
           --title "Update Ruby to version ${{ env.TARGET_RUBY_VERSION }}" \
