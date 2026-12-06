@@ -40,7 +40,7 @@ runs:
           echo "TARGET_RUBY_VERSION=$LATEST_RUBY" >> $GITHUB_ENV
         fi
 
-    - name: Check ruby/setup-ruby support
+    - name: Check ruby/setup-ruby support and update workflow pins
       id: setup_ruby
       shell: bash
       env:
