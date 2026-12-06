@@ -22,6 +22,7 @@ This action requires:
 - A repository using Ruby with a `.ruby-version` or `.tool-versions`, `Gemfile`, and optionally a `Dockerfile`.
 - GitHub token (automatically provided by GitHub Actions as `GITHUB_TOKEN`).
 - Repository setting: "Allow GitHub Actions to create and approve pull requests" must be enabled in Settings → Actions → General → Workflow permissions.
+- If workflow pin updates are needed, pass a token allowed to update workflow files through `github-token` (for example, a fine-grained PAT with Contents and Workflows read/write, or a classic PAT with `repo` and `workflow`). The default `GITHUB_TOKEN` cannot push changes under `.github/workflows/`.
 
 ## Usage
 

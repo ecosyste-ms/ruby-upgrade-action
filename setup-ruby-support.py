@@ -12,9 +12,9 @@ API_URL = 'https://api.github.com/repos/ruby/setup-ruby'
 RAW_URL = 'https://raw.githubusercontent.com/ruby/setup-ruby'
 RELEASE_TAG = re.compile(r'\Av(\d+)\.(\d+)\.(\d+)\Z')
 PINNED_USES = re.compile(
-    r'^(?P<prefix>\s*(?:-\s*)?uses:\s*["\']?ruby/setup-ruby@)'
+    r'^(?P<prefix>\s*(?:-\s*)?uses\s*:\s*["\']?ruby/setup-ruby@)'
     r'(?P<sha>[0-9a-f]{40})'
-    r'(?P<quote>["\']?)'
+    r'(?P<quote>["\']?)(?=\s|#|$)'
     r'(?P<trailing>[^\r\n]*)$',
     re.IGNORECASE,
 )
@@ -74,22 +74,37 @@ def supports_ruby(reference, target):
         return False
 
 
+def version_key(version):
+    return tuple(int(part) for part in re.findall(r'\d+', version))
+
+
+def resolve_target(target, versions):
+    if target in versions:
+        return target
+    candidates = [version for version in versions if version.startswith(f'{target}.')]
+    return max(candidates, key=version_key) if candidates else None
+
+
 def earliest_supporting_release(target):
     # CRuby entries in ruby-builder-versions.json are cumulative, so the
     # first supporting release can be found without downloading every tag.
     tags = fetch_release_tags()
-    if not tags or not supports_ruby(tags[-1]['name'], target):
-        return None
+    if not tags:
+        return None, None
+
+    resolved_target = resolve_target(target, ruby_versions(tags[-1]['name']))
+    if resolved_target is None or not supports_ruby(tags[-1]['name'], resolved_target):
+        return None, None
 
     low = 0
     high = len(tags) - 1
     while low < high:
         middle = (low + high) // 2
-        if supports_ruby(tags[middle]['name'], target):
+        if supports_ruby(tags[middle]['name'], resolved_target):
             high = middle
         else:
             low = middle + 1
-    return tags[low]
+    return tags[low], resolved_target
 
 
 def update_workflow(path, target, release):
@@ -143,25 +158,35 @@ def write_output(name, value):
             file.write(f'{name}={value}\n')
 
 
+def write_env(name, value):
+    env_file = os.environ.get('GITHUB_ENV')
+    if env_file:
+        with open(env_file, 'a', encoding='utf-8') as file:
+            file.write(f'{name}={value}\n')
+
+
 def main():
     target = os.environ.get('TARGET_RUBY_VERSION')
     if not target:
         print('TARGET_RUBY_VERSION is not set', file=sys.stderr)
         return 1
 
-    release = earliest_supporting_release(target)
+    release, resolved_target = earliest_supporting_release(target)
     if release is None:
         write_output('supported', 'false')
         write_output('workflow_changes', 'false')
         print(f'ruby/setup-ruby does not support Ruby {target} yet; skipping upgrade')
         return 0
 
+    write_env('TARGET_RUBY_VERSION', resolved_target)
     write_output('supported', 'true')
     write_output('setup_ruby_release', release['name'])
     write_output('setup_ruby_sha', release['sha'])
-    changed = update_workflows(target, release)
+    changed = update_workflows(resolved_target, release)
+    if changed:
+        print('Workflow pin updates require a token with permission to update workflow files')
     write_output('workflow_changes', str(changed).lower())
-    print(f'Using {release["name"]} as the earliest ruby/setup-ruby release supporting Ruby {target}')
+    print(f'Using {release["name"]} as the earliest ruby/setup-ruby release supporting Ruby {resolved_target}')
     return 0
 
 
