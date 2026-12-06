@@ -11,6 +11,7 @@
   - `.ruby-version`
   - `Gemfile` (if the Ruby version is specified)
   - `Dockerfile` (if using `ruby:*` base image)
+  - Hash-pinned `ruby/setup-ruby` references in GitHub Actions workflows
 - Runs tests after upgrading Ruby to ensure compatibility.
 - Creates a pull request with the changes.
 

@@ -18,6 +18,7 @@ class ActionTest < Test::Unit::TestCase
     @env = {
       'TARGET_RUBY_VERSION' => TARGET,
       'DOCKERFILE_LOCATION' => 'Dockerfile',
+      'SETUP_RUBY_WORKFLOW_CHANGES' => 'false',
       'GITHUB_OUTPUT' => File.join(@directory, 'output'),
       'COMMAND_LOG' => File.join(@directory, 'commands'),
       'GEM_HOME' => File.join(@directory, 'gems'),
@@ -129,6 +130,22 @@ class ActionTest < Test::Unit::TestCase
     assert_equal("BUNDLED WITH\n   #{STABLE_BUNDLER}\n", File.read(File.join(@repository, 'Gemfile.lock')))
   end
 
+  def test_setup_ruby_workflow_change_triggers_pr
+    workflow = '.github/workflows/ci.yml'
+    pinned = "uses: ruby/setup-ruby@#{'a' * 40} # v1.1.0\n"
+    updated = "uses: ruby/setup-ruby@#{'c' * 40} # v1.2.0\n"
+    checkout('.ruby-version' => "#{TARGET}\n", workflow => pinned)
+    File.write(File.join(@repository, workflow), updated)
+    @env['SETUP_RUBY_WORKFLOW_CHANGES'] = 'true'
+
+    run_action
+
+    assert_equal("has_changes=true\n", File.read(@env['GITHUB_OUTPUT']))
+    assert_equal(updated, File.read(File.join(@repository, workflow)))
+    assert_include(command_log, 'gh pr create')
+    assert_equal('', command('git', 'status', '--porcelain'))
+  end
+
   def checkout(files)
     files.each do |path, content|
       full_path = File.join(@repository, path)
@@ -142,10 +159,7 @@ class ActionTest < Test::Unit::TestCase
   def run_action
     steps = ACTION.fetch('runs').fetch('steps').drop_while { |step| step['name'] != 'Create upgrade branch' }
     steps.each_with_index do |step, index|
-      if step['if']
-        assert_equal("steps.check_changes.outputs.has_changes == 'true'", step['if'])
-        next unless File.read(@env['GITHUB_OUTPUT']).include?("has_changes=true\n")
-      end
+      next if step['if'] && !step_enabled?(step['if'])
       script = step.fetch('run').gsub('${{ env.TARGET_RUBY_VERSION }}', TARGET)
         .gsub('${{ inputs.branch-name }}', 'ruby-version-upgrade')
         .gsub('${{ inputs.dockerfile-location }}', @env['DOCKERFILE_LOCATION'])
@@ -157,6 +171,17 @@ class ActionTest < Test::Unit::TestCase
         assert_equal('bash', step['shell'])
         command('bash', '--noprofile', '--norc', '-eo', 'pipefail', path)
       end
+    end
+  end
+
+  def step_enabled?(condition)
+    case condition
+    when "steps.setup_ruby.outputs.supported == 'true'"
+      true
+    when "steps.setup_ruby.outputs.supported == 'true' && steps.check_changes.outputs.has_changes == 'true'"
+      File.read(@env['GITHUB_OUTPUT']).include?("has_changes=true\n")
+    else
+      flunk("unexpected step condition: #{condition}")
     end
   end
 

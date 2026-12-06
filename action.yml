@@ -40,30 +40,42 @@ runs:
           echo "TARGET_RUBY_VERSION=$LATEST_RUBY" >> $GITHUB_ENV
         fi
 
+    - name: Check ruby/setup-ruby support
+      id: setup_ruby
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+      run: python3 "${{ github.action_path }}/setup-ruby-support.py"
+
     # Workaround: The ubuntu-latest runner image (20260126.10+) ships a pre-installed Ruby 4.0.1
     # that causes native extension builds and bundler operations to fail. Removing it forces
     # setup-ruby to download a working build from ruby-builder instead.
     # See https://github.com/ruby/rubygems/issues/9284.
     - name: Remove pre-installed Ruby 4.0
+      if: steps.setup_ruby.outputs.supported == 'true'
       shell: bash
       run: rm -rf /opt/hostedtoolcache/Ruby/4.0*
 
     - name: Set up Ruby
+      if: steps.setup_ruby.outputs.supported == 'true'
       uses: ruby/setup-ruby@v1
       with:
         ruby-version: ${{ env.TARGET_RUBY_VERSION }}
 
     - name: Create upgrade branch
+      if: steps.setup_ruby.outputs.supported == 'true'
       shell: bash
       run: |
         git checkout -b ${{ inputs.branch-name }}
 
     - name: Update Ruby versions
       id: check_changes
+      if: steps.setup_ruby.outputs.supported == 'true'
       shell: ruby {0}
       env:
         TARGET_RUBY_VERSION: ${{ env.TARGET_RUBY_VERSION }}
         DOCKERFILE_LOCATION: ${{ inputs.dockerfile-location }}
+        SETUP_RUBY_WORKFLOW_CHANGES: ${{ steps.setup_ruby.outputs.workflow_changes }}
       run: |
         files = {
           '.ruby-version' => /\A(\s*)(\S+)/,
@@ -83,10 +95,11 @@ runs:
           has_changes = true
           puts "Updated #{path}"
         end
+        has_changes = true if ENV['SETUP_RUBY_WORKFLOW_CHANGES'] == 'true'
         File.open(ENV.fetch('GITHUB_OUTPUT'), 'a') { |file| file.puts "has_changes=#{has_changes}" }
 
     - name: Update dependencies
-      if: steps.check_changes.outputs.has_changes == 'true'
+      if: steps.setup_ruby.outputs.supported == 'true' && steps.check_changes.outputs.has_changes == 'true'
       shell: bash
       run: |
         if [ -f Gemfile ]; then
@@ -99,7 +112,7 @@ runs:
         fi
 
     - name: Commit changes
-      if: steps.check_changes.outputs.has_changes == 'true'
+      if: steps.setup_ruby.outputs.supported == 'true' && steps.check_changes.outputs.has_changes == 'true'
       shell: bash
       run: |
         git config --local user.email "github-actions[bot]@users.noreply.github.com"
@@ -112,7 +125,7 @@ runs:
         git push origin ${{ inputs.branch-name }}
 
     - name: Create Pull Request
-      if: steps.check_changes.outputs.has_changes == 'true'
+      if: steps.setup_ruby.outputs.supported == 'true' && steps.check_changes.outputs.has_changes == 'true'
       shell: bash
       run: |
         PR_BODY="This PR updates the Ruby version to ${{ env.TARGET_RUBY_VERSION }}.
@@ -121,6 +134,7 @@ runs:
         - Updated .ruby-version file (if present)
         - Updated .tool-versions file (if present)
         - Updated Gemfile ruby version (if present)
+        - Updated hash-pinned ruby/setup-ruby workflow references (when needed)
         - Updated "${{ inputs.dockerfile-location }}" ruby version (if present)
         - Updated Gemfile.lock dependencies
         - Updated bundler to latest version
