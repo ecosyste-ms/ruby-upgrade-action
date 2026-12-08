@@ -11,6 +11,7 @@
   - `.ruby-version`
   - `Gemfile` (if the Ruby version is specified)
   - `Dockerfile` (if using `ruby:*` base image)
+  - Hash-pinned `ruby/setup-ruby` references in GitHub Actions workflows
 - Runs tests after upgrading Ruby to ensure compatibility.
 - Creates a pull request with the changes.
 
@@ -21,6 +22,7 @@ This action requires:
 - A repository using Ruby with a `.ruby-version` or `.tool-versions`, `Gemfile`, and optionally a `Dockerfile`.
 - GitHub token (automatically provided by GitHub Actions as `GITHUB_TOKEN`).
 - Repository setting: "Allow GitHub Actions to create and approve pull requests" must be enabled in Settings → Actions → General → Workflow permissions.
+- If workflow pin updates are needed, pass a token allowed to update workflow files through `github-token` (for example, a fine-grained PAT with Contents, Pull requests, and Workflows read/write, or a classic PAT with `repo` and `workflow`). The default `GITHUB_TOKEN` cannot push changes under `.github/workflows/`.
 
 ## Usage
 
@@ -45,11 +47,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ecosyste-ms/ruby-upgrade-action@main
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
 ```
 
-This workflow runs weekly and can also be triggered manually. You can customize the schedule by modifying the cron expression.
+This workflow runs weekly and can also be triggered manually. You can customize the schedule by modifying the cron expression. The default `GITHUB_TOKEN` is sufficient when the upgrade does not change workflow files. If your workflows pin `ruby/setup-ruby` by SHA, pass a token allowed to update workflow files through `github-token`; otherwise the final push fails when it includes `.github/workflows/` changes.
 
 ## Example
 
