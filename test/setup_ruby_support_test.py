@@ -84,6 +84,14 @@ class SetupRubySupportTest(unittest.TestCase):
         self.assertEqual('4.0.7', support.resolve_target('4.0.7', versions))
         self.assertIsNone(support.resolve_target('3.4', versions))
 
+    def test_resolve_target_prefers_final_releases_for_short_versions(self):
+        versions = ['4.0.0-preview2', '4.0.0-preview3', '4.0.0']
+        self.assertEqual('4.0.0', support.resolve_target('4.0', versions))
+        self.assertEqual(
+            '4.0.0-preview3', support.resolve_target('4.0.0-preview3', versions)
+        )
+        self.assertIsNone(support.resolve_target('4.0', versions[:2]))
+
     def test_update_workflow_does_not_rewrite_hex_prefixed_branch_names(self):
         branch = f"{OLD_SHA}-custom"
         original = f"- uses: ruby/setup-ruby@{branch}" + chr(10)

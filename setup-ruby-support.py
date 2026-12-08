@@ -81,7 +81,11 @@ def version_key(version):
 def resolve_target(target, versions):
     if target in versions:
         return target
-    candidates = [version for version in versions if version.startswith(f'{target}.')]
+    candidates = [
+        version
+        for version in versions
+        if version.startswith(f'{target}.') and '-' not in version
+    ]
     return max(candidates, key=version_key) if candidates else None
 
 
