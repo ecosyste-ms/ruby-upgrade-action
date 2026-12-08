@@ -89,6 +89,31 @@ def resolve_target(target, versions):
     return max(candidates, key=version_key) if candidates else None
 
 
+def yaml_comment_index(text):
+    quote = None
+    index = 0
+    while index < len(text):
+        char = text[index]
+        if quote == '"':
+            if char == '\\':
+                index += 2
+                continue
+            if char == '"':
+                quote = None
+        elif quote == "'":
+            if char == "'":
+                if index + 1 < len(text) and text[index + 1] == "'":
+                    index += 2
+                    continue
+                quote = None
+        elif char in ('"', "'"):
+            quote = char
+        elif char == '#' and (index == 0 or text[index - 1].isspace()):
+            return index
+        index += 1
+    return None
+
+
 def earliest_supporting_release(target):
     # CRuby entries in ruby-builder-versions.json are cumulative, so the
     # first supporting release can be found without downloading every tag.
@@ -127,7 +152,12 @@ def update_workflow(path, target, release):
 
         match = PINNED_USES.match(body)
         if match and not supports_ruby(match.group('sha'), target):
-            trailing = VERSION_COMMENT.sub(rf'\g<1>{release["name"]}', match.group('trailing'), count=1)
+            trailing = match.group('trailing')
+            comment_index = yaml_comment_index(trailing)
+            if comment_index is not None:
+                trailing = trailing[:comment_index] + VERSION_COMMENT.sub(
+                    rf'\g<1>{release["name"]}', trailing[comment_index:], count=1
+                )
             body = ''.join((
                 match.group('prefix'),
                 release['sha'],

@@ -92,6 +92,22 @@ class SetupRubySupportTest(unittest.TestCase):
         )
         self.assertIsNone(support.resolve_target('4.0', versions[:2]))
 
+    def test_update_workflow_preserves_hash_versions_in_quoted_flow_values(self):
+        original = (
+            f'- {{ uses: ruby/setup-ruby@{OLD_SHA} , if: "github.ref == \'refs/tags/#v1.1.0\'" }}\n'
+        )
+        release = {'name': 'v1.2.0', 'sha': RELEASE_SHA}
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'ci.yml'
+            path.write_text(original, encoding='utf-8')
+            with patch.object(support, 'supports_ruby', return_value=False):
+                self.assertTrue(support.update_workflow(path, TARGET, release))
+            self.assertEqual(
+                f'- {{ uses: ruby/setup-ruby@{RELEASE_SHA} , if: "github.ref == \'refs/tags/#v1.1.0\'" }}\n',
+                path.read_text(encoding='utf-8'),
+            )
+
     def test_update_workflow_does_not_rewrite_hex_prefixed_branch_names(self):
         branch = f"{OLD_SHA}-custom"
         original = f"- uses: ruby/setup-ruby@{branch}" + chr(10)
