@@ -54,6 +54,7 @@ class SetupRubySupportTest(unittest.TestCase):
     def test_update_workflow_only_replaces_pins_that_do_not_support_target(self):
         original = (
             f"- uses : ruby/setup-ruby@{OLD_SHA} # v1.1.0\n"
+            f"- {{ uses: ruby/setup-ruby@{OLD_SHA} }} # v1.1.0\n"
             "- uses: ruby/setup-ruby@v1\n"
             f"- uses: ruby/setup-ruby@{NEW_SHA} # v1.3.0\n"
         )
@@ -71,6 +72,7 @@ class SetupRubySupportTest(unittest.TestCase):
 
             self.assertEqual(
                 f"- uses : ruby/setup-ruby@{RELEASE_SHA} # v1.2.0\n"
+                f"- {{ uses: ruby/setup-ruby@{RELEASE_SHA} }} # v1.2.0\n"
                 "- uses: ruby/setup-ruby@v1\n"
                 f"- uses: ruby/setup-ruby@{NEW_SHA} # v1.3.0\n",
                 path.read_text(encoding='utf-8'),

@@ -12,7 +12,7 @@ API_URL = 'https://api.github.com/repos/ruby/setup-ruby'
 RAW_URL = 'https://raw.githubusercontent.com/ruby/setup-ruby'
 RELEASE_TAG = re.compile(r'\Av(\d+)\.(\d+)\.(\d+)\Z')
 PINNED_USES = re.compile(
-    r'^(?P<prefix>\s*(?:-\s*)?uses\s*:\s*["\']?ruby/setup-ruby@)'
+    r'^(?P<prefix>\s*(?:-\s*)?(?:\{\s*)?uses\s*:\s*["\']?ruby/setup-ruby@)'
     r'(?P<sha>[0-9a-f]{40})'
     r'(?P<quote>["\']?)(?=\s|#|$)'
     r'(?P<trailing>[^\r\n]*)$',

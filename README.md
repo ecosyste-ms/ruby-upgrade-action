@@ -47,11 +47,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ecosyste-ms/ruby-upgrade-action@main
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
 ```
 
-This workflow runs weekly and can also be triggered manually. You can customize the schedule by modifying the cron expression.
+This workflow runs weekly and can also be triggered manually. You can customize the schedule by modifying the cron expression. The default `GITHUB_TOKEN` is sufficient when the upgrade does not change workflow files. If your workflows pin `ruby/setup-ruby` by SHA, pass a token allowed to update workflow files through `github-token`; otherwise the final push fails when it includes `.github/workflows/` changes.
 
 ## Example
 
